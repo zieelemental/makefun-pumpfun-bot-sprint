@@ -1,0 +1,31 @@
+// Partial take-profit sweep: tp1 / part / tp2(full) / slAfterTp1, on the refined base.
+import { createStrategy, DEFAULT_PARAMS, type Params } from '../strategy.ts';
+import { loadDataset, makeHello, phaseSeed, simulate } from './sim.ts';
+const kit = process.argv[2]!;
+const ds = loadDataset(kit);
+const hello = makeHello(phaseSeed('first-wave-pumpfun', 'dev', ds.sha256));
+const sol = (x: bigint) => Number(x) / 1e9;
+const results: Array<{ name: string; net: number; trips: number; wins: number; coins: number; dd: number; fills: number }> = [];
+const run = (name: string, over: Partial<Params>) => {
+  const r = simulate(ds, hello, createStrategy({ ...DEFAULT_PARAMS, ...over }));
+  const wins = r.trips.filter((t) => t.pnl > 0n).length;
+  results.push({ name, net: sol(r.netPnl), trips: r.trips.length, wins, coins: r.mints, dd: r.maxDrawdown, fills: r.fills });
+};
+run('tp1-off (tp1=99)', { tp1: 99 });
+run('tp1-15-part50', {});
+run('tp1-15-part25', { tp1Part: 0.25 });
+run('tp1-15-part75', { tp1Part: 0.75 });
+run('tp1-10-part50', { tp1: 0.1 });
+run('tp1-20-part50', { tp1: 0.2 });
+run('tp1-15-part50-tp60', { takeProfit: 0.6 });
+run('tp1-15-part50-tp25', { takeProfit: 0.25 });
+run('tp1-15-part50-sl0', { slAfterTp1: 0 });
+run('tp1-15-part50-sl-10', { slAfterTp1: -0.1 });
+run('tp1-15-part50-sl+05', { slAfterTp1: 0.05 });
+run('tp1-15-part50-trail', { trailArm: 0.1, trail: 0.08 });
+run('tp1-15-part50-minrq2', { minRealSol: 2 });
+run('tp1-15-part50-minrq4', { minRealSol: 4 });
+run('tp1-15-part50-ru14', { maxRunup: 1.4 });
+run('tp1-15-part50-ru16', { maxRunup: 1.6 });
+results.sort((x, y) => y.net - x.net);
+for (const r of results) console.log(`${r.name.padEnd(26)} net ${r.net.toFixed(3)} trips ${r.trips} wins ${r.wins} coins ${r.coins} fills ${r.fills} dd ${r.dd.toFixed(3)}`);
